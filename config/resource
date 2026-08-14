@@ -1,0 +1,8 @@
+{
+  "api-scope": [
+    "trim.file.userAccess"
+  ],
+  "cpu": { "min": 1, "max": 2 },
+  "memory": { "min": 64, "max": 256 },
+  "disk": { "min": 50, "max": 200 }
+}

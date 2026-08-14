@@ -1,0 +1,27 @@
+#!/bin/bash
+# =============================================================================
+# cmd/upgrade_init - 升级前检查
+#
+# fnOS 在升级应用之前调用。
+# 备份背景图片，防止升级过程中丢失。
+# =============================================================================
+
+DATA_DIR="${TRIM_PKGVAR:-/usr/local/apps/@appdata/bestTerminal}"
+BACKUP_DIR="/tmp/bestTerminal_upgrade_backup"
+
+# 备份背景图片
+rm -rf "$BACKUP_DIR"
+mkdir -p "$BACKUP_DIR"
+BG_FOUND=0
+for ext in .jpg .jpeg .png .gif .webp; do
+  if [ -f "${DATA_DIR}/bg-image${ext}" ]; then
+    cp "${DATA_DIR}/bg-image${ext}" "$BACKUP_DIR/"
+    BG_FOUND=1
+    echo "[upgrade_init] 已备份背景图: bg-image${ext}"
+  fi
+done
+if [ $BG_FOUND -eq 0 ]; then
+  echo "[upgrade_init] 未找到背景图，跳过备份"
+fi
+
+exit 0

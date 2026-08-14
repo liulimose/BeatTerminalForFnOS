@@ -1,0 +1,79 @@
+#!/bin/bash
+# =============================================================================
+# cmd/install_callback - 安装后回调
+#
+# fnOS 在安装完成后调用这个脚本。
+# 主要任务：
+#   1. 创建数据目录
+#   2. 把向导填写的配置写入 config.json
+#   3. 直接创建 users.json（不再依赖 autoRegister）
+#   4. node_modules 已预编译在包中，无需 npm install
+#
+# fnOS 变量说明：
+#   TRIM_APPDEST  = target 目录（代码所在）
+#   TRIM_PKGVAR   = 数据目录
+#   wizard_*      = 安装向导中用户填写的值
+# =============================================================================
+
+DATA_DIR="${TRIM_PKGVAR:-${TRIM_APPDEST}/var}"
+CONFIG_FILE="${DATA_DIR}/config.json"
+USERS_FILE="${DATA_DIR}/users.json"
+
+mkdir -p "$DATA_DIR"
+
+# 读取向导填写的值，没有则用默认值
+PORT="${wizard_port:-8899}"
+USERNAME="${wizard_username:-admin}"
+PASSWORD="${wizard_password:-123456}"
+
+# 写入配置文件（密码在首次启动后删除）
+cat > "$CONFIG_FILE" << EOF
+{"port": $PORT, "username": "$USERNAME", "password": "$PASSWORD"}
+EOF
+
+echo "[install_callback] Config saved (port: $PORT, user: $USERNAME)"
+
+# 直接创建 users.json（安装时就创建，不再等 autoRegister）
+# 用 python3 生成 PBKDF2 哈希
+python3 << PYEOF
+import json, os, hashlib
+
+username = "$USERNAME"
+password = "$PASSWORD"
+pwd_bytes = password.encode('utf-8')
+
+salt_bytes = os.urandom(16)
+salt = salt_bytes.hex()
+dk = hashlib.pbkdf2_hmac('sha512', pwd_bytes, salt_bytes, 10000, dklen=64)
+hash_hex = dk.hex()
+users = {
+    username: {
+        "hash": hash_hex,
+        "salt": salt,
+        "created": 0
+    }
+}
+
+with open("$USERS_FILE", "w") as f:
+    json.dump(users, f, indent=2)
+print(f"[install_callback] User '{username}' created in users.json")
+PYEOF
+
+echo "[install_callback] node_modules pre-built in package, no npm install needed."
+
+# 安装 sshpass（SSH 密码认证需要）
+if ! command -v sshpass &>/dev/null; then
+    echo "[install_callback] sshpass not found, attempting to install..."
+    if command -v apt-get &>/dev/null; then
+        apt-get update -qq && apt-get install -y -qq sshpass 2>/dev/null && echo "[install_callback] sshpass installed via apt"
+    elif command -v yum &>/dev/null; then
+        yum install -y sshpass 2>/dev/null && echo "[install_callback] sshpass installed via yum"
+    elif command -v opkg &>/dev/null; then
+        opkg install sshpass 2>/dev/null && echo "[install_callback] sshpass installed via opkg"
+    else
+        echo "[install_callback] Warning: could not install sshpass. SSH password auth will not work."
+    fi
+else
+    echo "[install_callback] sshpass already installed"
+fi
+exit 0

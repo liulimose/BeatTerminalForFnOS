@@ -1,0 +1,83 @@
+#!/bin/bash
+# =============================================================================
+# cmd/config_callback - 修改配置后回调
+#
+# fnOS 在用户修改应用配置后调用。
+# 主要任务：
+#   1. 更新 config.json
+#   2. 更新 users.json（如果改了用户名或密码）
+#   3. 重启服务使新配置生效
+# =============================================================================
+
+DATA_DIR="${TRIM_PKGVAR:-/usr/local/apps/@appdata/bestTerminal}"
+CONFIG_FILE="${DATA_DIR}/config.json"
+USERS_FILE="${DATA_DIR}/users.json"
+
+PORT="${wizard_port:-8899}"
+USERNAME="${wizard_username:-admin}"
+PASSWORD="${wizard_password:-}"
+
+mkdir -p "$DATA_DIR"
+
+if [ -n "$PASSWORD" ]; then
+    # 密码改了 → 更新 config.json 和 users.json
+    python3 << PYEOF
+import json, os, hashlib
+
+username = "$USERNAME"
+password = "$PASSWORD"
+users_file = "$USERS_FILE"
+
+salt_bytes = os.urandom(16)
+salt = salt_bytes.hex()
+dk = hashlib.pbkdf2_hmac('sha512', password.encode(), salt_bytes, 10000, dklen=64)
+hash_hex = dk.hex()
+
+# 读取现有 users.json，如果用户存在则更新，否则创建
+if os.path.exists(users_file):
+    try:
+        users = json.load(open(users_file))
+    except:
+        users = {}
+else:
+    users = {}
+
+users[username] = {
+    "hash": hash_hex,
+    "salt": salt,
+    "created": 0,
+    "updated": 0
+}
+
+with open(users_file, "w") as f:
+    json.dump(users, f, indent=2)
+print(f"[config_callback] User '{username}' updated in users.json")
+PYEOF
+
+    cat > "$CONFIG_FILE" << EOF
+{"port": $PORT, "username": "$USERNAME", "password": "$PASSWORD"}
+EOF
+else
+    # 密码没改，只更新端口和用户名
+    python3 -c "
+import json
+cfg = {}
+try:
+    with open('$CONFIG_FILE') as f: cfg = json.load(f)
+except: pass
+cfg['port'] = $PORT
+cfg['username'] = '$USERNAME'
+with open('$CONFIG_FILE', 'w') as f: json.dump(cfg, f)
+" 2>/dev/null || echo "{\"port\": $PORT, \"username\": \"$USERNAME\"}" > "$CONFIG_FILE"
+fi
+
+echo "[config_callback] Config updated (port: $PORT, user: $USERNAME)"
+
+# 重启服务使配置生效
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+"$SCRIPT_DIR/main" stop
+sleep 1
+"$SCRIPT_DIR/main" start
+
+echo "[config_callback] Service restarted"
+exit 0

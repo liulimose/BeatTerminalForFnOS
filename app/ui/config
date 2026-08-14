@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "bestTerminal.Application": {
+      "title": "Best Terminal",
+      "desc": "Web终端模拟器",
+      "icon": "images/icon.png",
+      "type": "iframe",
+      "protocol": "http",
+      "port": "${wizard_port}",
+      "url": "/",
+      "allUsers": false
+    }
+  }
+}

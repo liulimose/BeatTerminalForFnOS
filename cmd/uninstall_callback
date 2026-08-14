@@ -1,0 +1,48 @@
+#!/bin/bash
+# =============================================================================
+# cmd/uninstall_callback - 卸载后回调
+#
+# fnOS 在卸载应用之后调用。
+# 主要任务：
+#   1. 停止服务
+#   2. 清理所有 @app 相关目录（代码、数据、配置）
+#
+# fnOS 的目录结构：
+#   @appcenter/bestTerminal  = 代码目录（TRIM_APPDEST）
+#   @appdata/bestTerminal    = 数据目录（TRIM_PKGVAR）
+#   @appconf/bestTerminal    = 配置目录（TRIM_PKGETC）
+#   @apphome/bestTerminal    = home 目录
+#   @appmeta/bestTerminal    = 元数据目录
+# =============================================================================
+
+echo "[uninstall_callback] Cleaning up bestTerminal..."
+
+# 停止服务（如果在运行）
+APP_DIR="${TRIM_APPDEST}"
+if [ -f "${APP_DIR}/cmd/main" ]; then
+    "${APP_DIR}/cmd/main" stop 2>/dev/null
+fi
+
+# 清理 fnOS 所有 @app 目录（从环境变量获取）
+# TRIM_APPDEST    = /var/apps/bestTerminal（代码+生命周期脚本）
+# TRIM_PKGVAR     = /usr/local/apps/@appdata/bestTerminal
+# TRIM_PKGETC     = /usr/local/apps/@appconf/bestTerminal
+# TRIM_APPHOME    = /usr/local/apps/@apphome/bestTerminal
+# TRIM_PKGTMP     = /usr/local/apps/@apptemp/bestTerminal
+# meta 在 /vol2/@appmeta/bestTerminal
+
+for dir in \
+           "${TRIM_APPDEST:-}" \
+           "${TRIM_PKGVAR:-}" \
+           "${TRIM_PKGETC:-}" \
+           "${TRIM_APPHOME:-}" \
+           "${TRIM_PKGTMP:-}" \
+           /vol2/@appmeta/bestTerminal; do
+    if [ -n "$dir" ] && [ -d "$dir" ]; then
+        echo "[uninstall_callback] Removing $dir"
+        rm -rf "$dir"
+    fi
+done
+
+echo "[uninstall_callback] bestTerminal uninstalled."
+exit 0

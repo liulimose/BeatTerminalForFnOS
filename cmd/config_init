@@ -1,0 +1,22 @@
+#!/bin/bash
+PORT="${wizard_port:-8899}"
+DATA_DIR="${TRIM_PKGVAR:-${TRIM_APPDEST}/var}"
+CONFIG_FILE="${DATA_DIR}/config.json"
+
+CURRENT_PORT=""
+if [ -f "$CONFIG_FILE" ]; then
+    CURRENT_PORT=$(python3 -c "import json; print(json.load(open('$CONFIG_FILE')).get('port',''))" 2>/dev/null)
+fi
+
+if [ -n "$CURRENT_PORT" ] && [ "$PORT" = "$CURRENT_PORT" ]; then
+    echo "[config_init] 端口未变更（${PORT}），允许保存。"
+    exit 0
+fi
+
+if ss -tlnp 2>/dev/null | grep -q ":${PORT} " || netstat -tlnp 2>/dev/null | grep -q ":${PORT} "; then
+    echo "端口 ${PORT} 已被占用，请更换端口号后重试。"
+    exit 1
+fi
+
+echo "[config_init] 端口 ${PORT} 可用。"
+exit 0

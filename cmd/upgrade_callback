@@ -1,0 +1,74 @@
+#!/bin/bash
+# =============================================================================
+# cmd/upgrade_callback - 升级后回调
+#
+# fnOS 在升级应用完成后调用这个脚本。
+# 主要任务：
+#   1. node_modules 已预编译在新包中，无需 npm install
+#   2. 重启服务以加载新代码
+#
+# 注意：升级不会触发 install_callback，只会触发 upgrade_callback。
+# 配置文件（config.json）在 TRIM_PKGVAR 目录中，升级不会丢失。
+# =============================================================================
+
+APP_DIR="${TRIM_APPDEST:-$(cd "$(dirname "$0")/../app" && pwd)}"
+DATA_DIR="${TRIM_PKGVAR:-/usr/local/apps/@appdata/bestTerminal}"
+BACKUP_DIR="/tmp/bestTerminal_upgrade_backup"
+
+echo "[upgrade_callback] Finalizing bestTerminal upgrade..."
+
+# 恢复背景图片
+if [ -d "$BACKUP_DIR" ]; then
+  RESTORED=0
+  for f in "$BACKUP_DIR"/bg-image.*; do
+    [ -f "$f" ] || continue
+    ext="${f##*.}"
+    if [ ! -f "${DATA_DIR}/bg-image.${ext}" ]; then
+      cp "$f" "$DATA_DIR/"
+      RESTORED=1
+      echo "[upgrade_callback] 已恢复背景图: bg-image.${ext}"
+    fi
+  done
+  if [ $RESTORED -eq 0 ]; then
+    echo "[upgrade_callback] 背景图已存在或无需恢复"
+  fi
+  rm -rf "$BACKUP_DIR"
+else
+  echo "[upgrade_callback] 无背景图备份"
+fi
+
+# 安装 sshpass（如果还没有）
+if ! command -v sshpass &>/dev/null; then
+    echo "[upgrade_callback] sshpass not found, attempting to install..."
+    if command -v apt-get &>/dev/null; then
+        apt-get update -qq && apt-get install -y -qq sshpass 2>/dev/null && echo "[upgrade_callback] sshpass installed"
+    elif command -v yum &>/dev/null; then
+        yum install -y sshpass 2>/dev/null && echo "[upgrade_callback] sshpass installed"
+    fi
+fi
+
+# 查找 node 并设置 PATH
+NODE_BIN=""
+for p in /var/apps/nodejs_v22/target/bin/node \
+         /vol1/@appcenter/nodejs_v22/bin/node \
+         /vol2/@appcenter/nodejs_v22/bin/node \
+         /usr/local/apps/@appcenter/nodejs_v22/app/node \
+         /usr/local/bin/node \
+         /usr/bin/node; do
+  [ -x "$p" ] && NODE_BIN="$p" && break
+done
+if [ -n "$NODE_BIN" ]; then
+  NODE_DIR=$(dirname "$NODE_BIN")
+  export PATH="$NODE_DIR:$PATH"
+fi
+
+cd "$APP_DIR" || exit 1
+
+# node_modules 已预编译在包中，无需 npm install
+
+# 重启服务
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+"$SCRIPT_DIR/main" start
+
+echo "[upgrade_callback] bestTerminal upgrade complete"
+exit 0

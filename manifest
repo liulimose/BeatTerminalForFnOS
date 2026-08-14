@@ -1,0 +1,47 @@
+# =============================================================================
+# manifest - fnOS 应用元数据
+#
+# fnOS 应用中心读取这个文件来显示应用信息、管理依赖等。
+# 字段说明见注释。
+# =============================================================================
+
+# 应用内部名称（唯一标识，不能重复）
+appname               = bestTerminal
+
+# 版本号（语义化版本，改版本在这里改）
+version               = 3.1.9
+
+# 应用商店显示名称
+display_name          = Best Terminal
+
+# 应用描述（应用商店中显示）
+desc                  = Web Terminal - 基于浏览器的终端模拟器
+
+# 目标平台
+platform              = x86
+
+# 来源类型（thirdparty = 第三方应用，非官方商店应用）
+source                = thirdparty
+
+# 维护者信息
+maintainer            = liumou
+distributor           = liumou
+
+# 桌面图标相关（fnOS 桌面上显示的入口）
+desktop_uidir         = ui
+desktop_applaunchname = bestTerminal.Application
+
+# 安装权限（root = 以 root 权限运行）
+install_type          = root
+
+# 向导中定义的端口变量名（对应 wizard/install 中的 wizard_port）
+service_port          = ${wizard_port}
+
+# 依赖的其他 fnOS 应用（先安装 nodejs_v22 才能装 bestTerminal）
+install_dep_apps      = nodejs_v22
+
+# 安装后是否刷新 UI
+reloadui              = yes
+
+# 启用 fnOS 微应用宿主桥（用于原生目录选择器）
+micro_app             = true
